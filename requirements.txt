@@ -1,0 +1,7 @@
+ultralytics>=8.3.0
+streamlit>=1.30.0
+opencv-python
+Pillow
+pyyaml
+kaggle
+pytest

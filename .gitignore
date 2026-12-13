@@ -1,0 +1,31 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+env/
+.env
+
+# Jupyter
+.ipynb_checkpoints/
+
+# Dataset (Kaggle'dan indirilir)
+data/*/
+!data/.gitkeep
+
+# Model weights & exports (GitHub Releases'tan indirilir)
+*.pt
+*.onnx
+*.engine
+models/*
+!models/.gitkeep
+
+# Ultralytics outputs
+runs/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.log
