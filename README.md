@@ -25,11 +25,19 @@ military-object-detection/
 └── tests/               # pytest testleri              (C)
 ```
 
-## Kurulum
+## Kurulum (CUDA / GPU Destekli)
 ```bash
 python -m venv .venv
 # Windows: .venv\Scripts\activate   |   Linux/Mac: source .venv/bin/activate
+
+# 1) NVIDIA GPU (CUDA) için PyTorch'u önce kur (aksi halde Windows'ta CPU sürümü kurulabilir)
+pip install torch torchvision --index-url https://download.pytorch.org/whl/cu124
+
+# 2) Proje bağımlılıkları
 pip install -r requirements.txt
+
+# 3) CUDA ve Ultralytics doğrulaması
+python -c "import torch; print('CUDA:', torch.cuda.is_available(), torch.cuda.get_device_name(0) if torch.cuda.is_available() else 'CPU')"
 yolo checks
 ```
 

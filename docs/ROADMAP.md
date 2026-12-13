@@ -47,13 +47,13 @@ flowchart LR
 ### Faz 0 — Kurulum ve Anlaşma (2–3 gün) · Faz Sorumlusu: C
 | Kim | Görev | Çıktı |
 |---|---|---|
-| Hepsi | Repo'yu klonla, `venv` + `requirements.txt` kur, Ultralytics'in çalıştığını doğrula (`yolo checks`) | Herkes `yolov8n.pt` ile örnek resim tespit edebiliyor |
+| Hepsi | Repo'yu klonla, `venv` + CUDA destekli PyTorch + `requirements.txt` kur, `torch.cuda.is_available()` ve `yolo checks` doğrula | Herkes `yolov8n.pt` ile örnek resim tespit edebiliyor |
 | Hepsi | `CONTRIBUTING.md` kurallarını oku, branch/commit kurallarında anlaş | — |
-| A | Kaggle hesabı + API token, veri setinin boyutunu/lisansını kontrol et | Veri indirme talimatı |
-| B | GPU kaynağına karar ver (yerel GPU / Google Colab / Kaggle Notebooks) | `docs/compute.md` |
-| C | Branch koruma (main), issue şablonları, CI iskeleti | Çalışan GitHub Actions (lint) |
+| A | Kaggle hesabı + API token, veri setinin boyutunu/lisansını ve train/val/test ayrımında sızıntı (data leakage) olup olmadığını kontrol et | Veri indirme talimatı |
+| B | CUDA eğitim ortamını belgele (örn. RTX 4060 8 GB VRAM için `amp=True`, `batch=16`, Windows `workers` ayarı, sabit `seed=42`) | `docs/compute.md` |
+| C | Branch koruma (`main`), issue şablonları, CI iskeleti | Çalışan GitHub Actions (lint) |
 
-✅ **Çıkış kriteri:** Herkesin ortamı çalışıyor, roller ve arayüz sözleşmeleri onaylandı.
+✅ **Çıkış kriteri:** Herkesin ortamı (ve eğitim makinesinde CUDA) çalışıyor, roller ve arayüz sözleşmeleri onaylandı.
 
 ### Faz 1 — Veri Hazırlığı ve Kod İskeleti (1 hafta) · Faz Sorumlusu: A
 | Kim | Görev | Çıktı |
@@ -68,27 +68,27 @@ flowchart LR
 
 ✅ **Çıkış kriteri:** Veri temiz, eğitim/değerlendirme/çıkarım uçtan uca küçük ölçekte çalışıyor.
 
-### Faz 2 — Baseline Model (1 hafta) · Faz Sorumlusu: B
+### Faz 2 — Baseline Model ve Deney Altyapısı (1 hafta) · Faz Sorumlusu: B
 | Kim | Görev | Çıktı |
 |---|---|---|
-| B | YOLOv8n ve YOLOv8s ile 30–50 epoch baseline eğitim | `experiments/` tablosu: mAP50, mAP50-95, süre |
+| B | CUDA (`device=0`, `amp=True`, `seed=42`) ile YOLOv8n ve YOLOv8s baseline eğitimleri (30–50 epoch) | `experiments/` karşılaştırma tablosu: mAP50, mAP50-95, Precision, Recall, FPS, VRAM, süre |
 | B | İlk modeli `v0.1-model` Release olarak yayınla | `best.pt` indirilebilir |
-| A | Baseline confusion matrix üzerinden hata analizi (hangi sınıflar karışıyor?) | `docs/error_analysis_v1.md` |
-| A | Augmentation / dengeleme önerileri (oversampling, mosaic, copy-paste) | Öneri listesi → B'ye |
+| A | Baseline confusion matrix ve sınıf bazlı AP üzerinden hata analizi (hangi sınıflar karışıyor, küçük nesne performansı?) | `docs/error_analysis_v1.md` |
+| A | Augmentation / sınıf dengeleme hipotezleri (mosaic, copy-paste, HSV, sınıf ağırlığı / oversampling) | Hipotez listesi → B'ye |
 | C | Release'ten model indiren yardımcı (`scripts/download_weights.py`), app'i gerçek modelle bağla | Demo gerçek modelle çalışıyor |
 
-✅ **Çıkış kriteri:** Referans değerlerle karşılaştırılabilir bir baseline (hedef: mAP50 ≥ %40) ve çalışan demo.
+✅ **Çıkış kriteri:** Referans değerlerle karşılaştırılabilir, tekrar üretilebilir baseline (hedef: mAP50 ≥ %45) ve çalışan demo.
 
-### Faz 3 — İyileştirme ve Tam Eğitim (1,5–2 hafta) · Faz Sorumlusu: B
+### Faz 3 — Ablasyon, İyileştirme ve Tam Eğitim (1,5–2 hafta) · Faz Sorumlusu: B
 | Kim | Görev | Çıktı |
 |---|---|---|
-| B | YOLOv8m tam eğitim (100 epoch, AdamW, patience 25 — referans ayarları) | Referansla birebir karşılaştırma |
-| B | A'nın önerileriyle en az 2 deney (augmentation, imgsz, lr) | Deney tablosu |
-| B | `export.py`: ONNX (+ opsiyonel OpenVINO/TorchScript), hız ölçümü | `v1.0-model` Release (pt + onnx) |
-| A | Test setinde sınıf bazlı nihai değerlendirme, yanlış tespit galerisi | `docs/results.md` |
+| B | YOLOv8m tam eğitim (CUDA + AMP, 100 epoch, AdamW, patience 25 — referans ayarları) | Referansla birebir karşılaştırma |
+| B | Kontrollü ML deneyleri / ablasyon (tek değişken değiştirerek): augmentation, `imgsz` (640 vs 800), optimizer/lr, model ölçeği (v8n vs v8s vs v8m) | `experiments/results.md` (deney günlüğü + PR/F1/Loss grafikleri) |
+| B | `export.py`: ONNX export, CUDA vs CPU çıkarım hızı (ms / FPS) karşılaştırması | `v1.0-model` Release (`best.pt` + `best.onnx`) |
+| A | **Test seti** üzerinde (eğitimde hiç dokunulmamış) nihai sınıf bazlı değerlendirme ve yanlış tespit (FP/FN) galerisi | `docs/results.md` |
 | C | App'e video/webcam desteği, tespit istatistikleri (sınıf sayımları), sonuç indirme | Gelişmiş demo |
 
-✅ **Çıkış kriteri:** Referans mAP50 (%54,6) değerine ulaşılması veya geçilmesi; ONNX modeli.
+✅ **Çıkış kriteri:** Referans mAP50 (%54,6) değerine ulaşılması veya geçilmesi; deney/ablasyon tablosu ve ONNX modeli.
 
 ### Faz 4 — Entegrasyon, Test ve Dokümantasyon (1 hafta) · Faz Sorumlusu: C
 | Kim | Görev | Çıktı |
@@ -130,7 +130,7 @@ flowchart LR
 
 | Risk | Önlem |
 |---|---|
-| GPU yok / eğitim çok uzun (referans: RTX 3050'de ~32 saat) | Colab/Kaggle GPU; önce v8n/v8s; `imgsz` ve epoch'u düşürerek deneme |
-| Sınıf dengesizliği → düşük mAP | Faz 2 hata analizi, oversampling, sınıf ağırlıkları |
+| VRAM taşması (OOM) veya Windows DataLoader yavaşlığı | `amp=True` (FP16), `batch=16` (gerekirse `batch=8` + gradient accumulation), `workers=2–4` |
+| Sınıf dengesizliği ve veri sızıntısı → yanıltıcı mAP | Faz 0/1'de split kontrolü, Faz 2 hata analizi, oversampling / augmentation |
 | Ekip üyesinin gecikmesi diğerlerini bloklar | Arayüz sözleşmeleri + önceden eğitilmiş `yolov8n.pt` ile bağımsız geliştirme |
 | Merge conflict | Klasör sahipliği (CODEOWNERS), küçük ve sık PR |
